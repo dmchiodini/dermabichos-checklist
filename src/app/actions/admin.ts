@@ -257,6 +257,31 @@ export async function deleteTipoHidratacao(id: string): Promise<ActionResult> {
 // Checklists
 // ---------------------------------------------------------------------------
 
+export async function finalizeChecklist(id: string): Promise<ActionResult> {
+  try {
+    await requireAdmin()
+    if (!isUUID(id)) return { success: false, message: 'Checklist inválido.' }
+
+    const supabase = createAdminClient()
+    // Não reabre nem altera fichas já finalizadas ou excluídas
+    const { data, error } = await supabase
+      .from('checklists')
+      .update({ status: 'Finalizado' })
+      .eq('id', id)
+      .or('status.is.null,status.not.in.(Finalizado,Excluido)')
+      .select('id')
+    if (error) throw error
+    if (!data?.length) {
+      return { success: false, message: 'Este checklist já foi finalizado ou excluído.' }
+    }
+
+    revalidatePath('/admin/dashboard')
+    return { success: true }
+  } catch (error) {
+    return toErrorResult(error, 'Erro ao finalizar checklist.')
+  }
+}
+
 export async function deleteChecklist(id: string): Promise<ActionResult> {
   try {
     await requireAdmin()

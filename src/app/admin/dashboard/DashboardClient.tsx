@@ -8,7 +8,7 @@ import { DatePicker } from '@/components/date-picker'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { addFuncionario, toggleFuncionario, deleteFuncionario, updateFuncionario, addTipoHidratacao, toggleTipoHidratacao, updateTipoHidratacao, deleteTipoHidratacao, deleteChecklist } from '@/app/actions/admin'
+import { addFuncionario, toggleFuncionario, deleteFuncionario, updateFuncionario, addTipoHidratacao, toggleTipoHidratacao, updateTipoHidratacao, deleteTipoHidratacao, deleteChecklist, finalizeChecklist } from '@/app/actions/admin'
 import { toast } from 'react-toastify'
 import { Printer, Eye, Trash2, ClipboardList, Users, Droplets, Dog, Cat, Check, Minus, Search, Edit2, User, Camera, PieChart, Filter, RotateCcw } from 'lucide-react'
 import { CiMedicalCross } from 'react-icons/ci'
@@ -76,6 +76,8 @@ export default function DashboardClient({
   const initialEndDate = searchParams.get('endDate') || searchParams.get('startDate') || searchParams.get('date') || defaultDate
   const initialStatus = searchParams.get('status') || 'todos'
   const initialSearch = searchParams.get('search') || ''
+  // Vem do atalho da Visão Geral
+  const funcionarioFiltrado = searchParams.get('funcionario') || ''
 
   const [filterStartDate, setFilterStartDate] = useState(initialStartDate)
   const [filterEndDate, setFilterEndDate] = useState(initialEndDate)
@@ -104,6 +106,7 @@ export default function DashboardClient({
     if (filterEndDate) params.set('endDate', filterEndDate)
     if (filterStatus && filterStatus !== 'todos') params.set('status', filterStatus)
     if (filterSearch && filterSearch.trim()) params.set('search', filterSearch.trim())
+    if (funcionarioFiltrado) params.set('funcionario', funcionarioFiltrado)
     router.push(`/admin/dashboard?${params.toString()}`)
   }
 
@@ -115,7 +118,10 @@ export default function DashboardClient({
     router.push('/admin/dashboard?tab=checklists')
   }
 
+  const statusLabel = filterStatus === 'andamento' ? 'Em andamento' : filterStatus === 'Excluido' ? 'Excluído' : filterStatus
+
   const hasActiveFilters = Boolean(
+    funcionarioFiltrado ||
     (filterStatus && filterStatus !== 'todos') ||
     (filterSearch && filterSearch.trim() !== '') ||
     (filterStartDate && filterStartDate !== defaultDate) ||
@@ -133,8 +139,28 @@ export default function DashboardClient({
   const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null)
   const [isSavingFuncionario, setIsSavingFuncionario] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [finalizingId, setFinalizingId] = useState<string | null>(null)
   const [editingTipoHidratacao, setEditingTipoHidratacao] = useState<TipoHidratacaoRow | null>(null)
   const [isSavingHidratacao, setIsSavingHidratacao] = useState(false)
+
+  const handleFinalize = async (item: ChecklistRow) => {
+    if (!confirm(`Finalizar o banho de ${item.pet_nome}? Depois de finalizado, o status não pode mais ser alterado.`)) return
+
+    setFinalizingId(item.id)
+    try {
+      const res = await finalizeChecklist(item.id)
+      if (res.success) {
+        toast.success(`Banho de ${item.pet_nome} finalizado!`)
+      } else {
+        toast.error(res.message)
+      }
+      router.refresh()
+    } catch {
+      toast.error('Erro ao finalizar checklist.')
+    } finally {
+      setFinalizingId(null)
+    }
+  }
 
   return (
     <Tabs
@@ -155,7 +181,7 @@ export default function DashboardClient({
       </TabsList>
 
       <TabsContent value="visao-geral" className="space-y-5">
-        <DashboardOverview />
+        <DashboardOverview funcionarios={initialFuncionarios} />
       </TabsContent>
 
       <TabsContent value="checklists" className="space-y-5">
@@ -195,11 +221,12 @@ export default function DashboardClient({
               <Select value={filterStatus} onValueChange={(val) => setFilterStatus(val || 'todos')}>
                 <SelectTrigger id="filtro-status" className="h-11 sm:h-12 data-[size=default]:h-11 sm:data-[size=default]:h-12 w-full bg-muted/20 text-sm">
                   <SelectValue placeholder="Todos os status">
-                    {filterStatus === 'todos' ? 'Todos os status' : filterStatus === 'Excluido' ? 'Excluído' : filterStatus}
+                    {filterStatus === 'todos' ? 'Todos os status' : statusLabel}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos os status</SelectItem>
+                  <SelectItem value="andamento">Em andamento</SelectItem>
                   <SelectItem value="Aguardando">Aguardando</SelectItem>
                   <SelectItem value="Em banho">Em banho</SelectItem>
                   <SelectItem value="Banho finalizado">Banho finalizado</SelectItem>
@@ -231,8 +258,12 @@ export default function DashboardClient({
                 <span>Período: <strong className="text-foreground">{formatDateDisplay(filterStartDate)}</strong> até <strong className="text-foreground">{formatDateDisplay(filterEndDate)}</strong></span>
               )}
               {filterStatus !== 'todos' && (
-                <span className="ml-2 font-medium">• Status: <strong className="text-foreground">{filterStatus === 'Excluido' ? 'Excluído' : filterStatus}</strong></span>
+                <span className="ml-2 font-medium">• Status: <strong className="text-foreground">{statusLabel}</strong></span>
               )}
+              {funcionarioFiltrado && (
+                <span className="ml-2 font-medium">• Funcionário: <strong className="text-foreground">{initialFuncionarios.find((f) => f.id === funcionarioFiltrado)?.nome}</strong></span>
+              )}
+              <span className="ml-2 font-medium">• Quantidade: <strong className="text-foreground">{initialChecklists.length}</strong></span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -306,6 +337,16 @@ export default function DashboardClient({
                     {new Date(item.created_at).toLocaleString('pt-BR')}
                   </time>
                   <div className="flex gap-2">
+                    {status !== 'Finalizado' && status !== 'Excluido' && (
+                      <Button
+                        className="h-10 flex-1 rounded-xl px-4 text-sm font-semibold sm:flex-none"
+                        disabled={finalizingId !== null}
+                        onClick={() => handleFinalize(item)}
+                      >
+                        <Check className="size-4" aria-hidden />
+                        {finalizingId === item.id ? 'Finalizando...' : 'Finalizar'}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       className="h-10 flex-1 rounded-xl px-4 text-sm font-semibold sm:flex-none"

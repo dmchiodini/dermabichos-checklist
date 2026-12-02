@@ -1,11 +1,16 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { FuncionarioAdmin } from '@/types/database.types'
+import { DatePicker } from '@/components/date-picker'
+import { Label } from '@/components/ui/label'
+import { addDays, format } from 'date-fns'
 import { getDashboardStats, DashboardStats } from '@/app/actions/dashboard'
-import { format, subDays, startOfMonth, startOfYear, endOfMonth, endOfYear } from 'date-fns'
+import { startOfLocalDay, todayLocalISODate } from '@/lib/dates'
 
 // Cores da identidade (mesmos valores de globals.css)
 const BRAND = {
@@ -19,49 +24,65 @@ const BRAND = {
 const tooltipStyle = { borderRadius: '12px', border: `1px solid ${BRAND.border}`, boxShadow: '0 8px 24px -12px rgb(27 50 68 / 0.25)' }
 import { BarChart3, Bath, ClipboardCheck, Dog } from 'lucide-react'
 
-export default function DashboardOverview() {
-  const [period, setPeriod] = useState('mes')
+// O gráfico mostra no máximo um ano, dia a dia
+const MAX_RANGE_DAYS = 365
+const shiftDays = (date: string, days: number) => format(addDays(startOfLocalDay(date), days), 'yyyy-MM-dd')
+
+export default function DashboardOverview({ funcionarios }: { funcionarios: FuncionarioAdmin[] }) {
+  const [funcionarioId, setFuncionarioId] = useState('todos')
+  const opcoesFuncionario = [
+    { value: 'todos', label: 'Toda a equipe' },
+    ...funcionarios.filter((f) => f.role === 'operacional').map((f) => ({ value: f.id, label: f.nome })),
+  ]
+  // Sempre abre no dia atual
+  const today = todayLocalISODate()
+  const [period, setPeriod] = useState({ start: today, end: today })
+
+  // Se uma data ultrapassar a outra (ou o limite de um ano), a outra acompanha
+  const changeStart = (start: string) => setPeriod(({ end }) => {
+    const limit = shiftDays(start, MAX_RANGE_DAYS)
+    return { start, end: end < start ? start : end > limit ? limit : end }
+  })
+  const changeEnd = (end: string) => setPeriod(({ start }) => {
+    const limit = shiftDays(end, -MAX_RANGE_DAYS)
+    return { end, start: start > end ? end : start < limit ? limit : start }
+  })
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    // Ignora a resposta de um período que já foi trocado
+    let outdated = false
+
     async function loadData() {
       setLoading(true)
-      const today = new Date()
-      let startDate = new Date()
-      let endDate = new Date()
-
-      if (period === 'hoje') {
-        // keep both today
-      } else if (period === 'semana') {
-        startDate = subDays(today, 7)
-      } else if (period === 'mes') {
-        startDate = startOfMonth(today)
-        endDate = endOfMonth(today)
-      } else if (period === 'ano') {
-        startDate = startOfYear(today)
-        endDate = endOfYear(today)
-      }
-
       try {
-        // Data local (toISOString usaria UTC e viraria o dia após as 21h no Brasil)
         const statsData = await getDashboardStats(
-          format(startDate, 'yyyy-MM-dd'),
-          format(endDate, 'yyyy-MM-dd')
+          period.start,
+          period.end,
+          funcionarioId === 'todos' ? undefined : funcionarioId
         )
-        setStats(statsData)
+        if (!outdated) setStats(statsData)
       } catch (error) {
         console.error('Erro ao carregar estatísticas:', error)
       } finally {
-        setLoading(false)
+        if (!outdated) setLoading(false)
       }
     }
 
     loadData()
-  }, [period])
+    return () => { outdated = true }
+  }, [period, funcionarioId])
 
   if (!stats && loading) {
     return <div className="py-20 flex justify-center"><div className="size-12 animate-spin rounded-full border-4 border-ceu border-t-transparent" /></div>
+  }
+
+  // Abre a aba Checklists com o mesmo período e funcionário
+  const listaHref = (status: string) => {
+    const params = new URLSearchParams({ tab: 'checklists', startDate: period.start, endDate: period.end, status })
+    if (funcionarioId !== 'todos') params.set('funcionario', funcionarioId)
+    return `/admin/dashboard?${params.toString()}`
   }
 
   const statusData = [
@@ -71,22 +92,34 @@ export default function DashboardOverview() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-2xl border border-border shadow-sm">
+      <div className="rounded-2xl border border-border bg-white p-4 sm:p-5 shadow-sm flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h2 className="text-xl font-bold text-foreground">Visão Geral</h2>
           <p className="text-sm text-muted-foreground">Estatísticas e métricas do sistema</p>
         </div>
-        <Select value={period} onValueChange={(val) => setPeriod(val || 'mes')}>
-          <SelectTrigger className="w-full sm:w-[200px] h-12 bg-muted/50 border-none font-semibold">
-            <SelectValue placeholder="Selecione o período" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="hoje">Hoje</SelectItem>
-            <SelectItem value="semana">Últimos 7 dias</SelectItem>
-            <SelectItem value="mes">Este mês</SelectItem>
-            <SelectItem value="ano">Este ano</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-start lg:w-2/3 lg:max-w-3xl">
+          <div className="space-y-1.5">
+            <Label htmlFor="visao-funcionario" className="text-sm font-semibold text-muted-foreground">Funcionário</Label>
+            <Select items={opcoesFuncionario} value={funcionarioId} onValueChange={(val) => setFuncionarioId(val || 'todos')}>
+              <SelectTrigger id="visao-funcionario" className="h-11 sm:h-12 data-[size=default]:h-11 sm:data-[size=default]:h-12 w-full bg-muted/20 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {opcoesFuncionario.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="visao-inicio" className="text-sm font-semibold text-muted-foreground">Data início</Label>
+            <DatePicker id="visao-inicio" value={period.start} onChange={changeStart} max={today} className="h-11 sm:h-12 bg-muted/20 text-sm" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="visao-fim" className="text-sm font-semibold text-muted-foreground">Data fim</Label>
+            <DatePicker id="visao-fim" value={period.end} onChange={changeEnd} max={today} className="h-11 sm:h-12 bg-muted/20 text-sm" />
+          </div>
+        </div>
       </div>
 
       {loading && <div className="h-1 bg-ceu/20 w-full rounded-full overflow-hidden"><div className="h-full bg-ceu w-1/2 animate-pulse" /></div>}
@@ -215,15 +248,15 @@ export default function DashboardOverview() {
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="flex items-center justify-center gap-6 text-sm font-semibold mt-2">
-                  <div className="flex items-center gap-2 text-green-700">
+                <div className="flex items-center justify-center gap-2 text-sm font-semibold mt-2">
+                  <Link href={listaHref('Finalizado')} className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-green-700 underline-offset-4 hover:bg-muted hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                     <span className="size-3 rounded-full bg-green-600 inline-block" />
                     <span>Finalizados ({stats.finalizados})</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-amber-700">
+                  </Link>
+                  <Link href={listaHref('andamento')} className="flex min-h-10 items-center gap-2 rounded-xl px-3 text-amber-700 underline-offset-4 hover:bg-muted hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                     <span className="size-3 rounded-full bg-amber-500 inline-block" />
                     <span>Em andamento ({stats.abertos})</span>
-                  </div>
+                  </Link>
                 </div>
               </>
             ) : (

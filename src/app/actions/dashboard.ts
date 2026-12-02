@@ -17,7 +17,7 @@ export type DashboardStats = {
 const EMPTY_STATS: DashboardStats = { total: 0, finalizados: 0, abertos: 0, canina: 0, felina: 0, porFuncionario: [], volumeDiario: [] }
 const MAX_RANGE_DAYS = 366
 
-export async function getDashboardStats(startDate: string, endDate: string): Promise<DashboardStats> {
+export async function getDashboardStats(startDate: string, endDate: string, funcionarioId?: string): Promise<DashboardStats> {
   await requireAdmin()
 
   if (!isISODate(startDate) || !isISODate(endDate) || startDate > endDate) {
@@ -26,12 +26,18 @@ export async function getDashboardStats(startDate: string, endDate: string): Pro
 
   const supabase = createAdminClient()
 
+  let query = supabase
+    .from('checklists')
+    .select('status, especie, realizado_por_id, created_at')
+    .gte('created_at', `${startDate}T00:00:00.000Z`)
+    .lte('created_at', `${endDate}T23:59:59.999Z`)
+
+  if (funcionarioId) {
+    query = query.eq('realizado_por_id', funcionarioId)
+  }
+
   const [{ data: checklists, error }, { data: funcionarios }] = await Promise.all([
-    supabase
-      .from('checklists')
-      .select('status, especie, realizado_por_id, created_at')
-      .gte('created_at', `${startDate}T00:00:00.000Z`)
-      .lte('created_at', `${endDate}T23:59:59.999Z`),
+    query,
     supabase.from('funcionarios').select('id, nome').eq('role', 'operacional'),
   ])
 
@@ -44,6 +50,7 @@ export async function getDashboardStats(startDate: string, endDate: string): Pro
 
   const funcMap: Record<string, { nome: string; finalizados: number }> = {}
   funcionarios?.forEach((f) => {
+    if (funcionarioId && f.id !== funcionarioId) return
     funcMap[f.id] = { nome: f.nome, finalizados: 0 }
   })
 

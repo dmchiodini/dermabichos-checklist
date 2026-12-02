@@ -20,6 +20,7 @@ export default async function DashboardPage(props: {
     endDate?: string
     status?: string
     search?: string
+    funcionario?: string
     tab?: string
   }>
 }) {
@@ -47,8 +48,15 @@ export default async function DashboardPage(props: {
     .lte('created_at', end.toISOString())
     .order('created_at', { ascending: false })
 
-  if (isChecklistStatus(statusFilter) || statusFilter === STATUS_EXCLUIDO) {
+  if (statusFilter === 'andamento') {
+    // Mesma regra da Visão Geral: tudo que não foi finalizado nem excluído
+    query = query.or(`status.is.null,status.not.in.(Finalizado,${STATUS_EXCLUIDO})`)
+  } else if (isChecklistStatus(statusFilter) || statusFilter === STATUS_EXCLUIDO) {
     query = query.eq('status', statusFilter)
+  }
+
+  if (searchParams.funcionario) {
+    query = query.eq('realizado_por_id', searchParams.funcionario)
   }
 
   const orFilter = searchFilter ? buildPetTutorSearchFilter(searchFilter) : null

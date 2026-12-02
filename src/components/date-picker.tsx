@@ -33,17 +33,22 @@ export function DatePicker({
   value,
   onChange,
   className,
+  max,
   'aria-label': ariaLabel,
 }: {
   id?: string
   value: string
   onChange: (value: string) => void
   className?: string
+  /** Última data selecionável (YYYY-MM-DD) */
+  max?: string
   'aria-label'?: string
 }) {
   const selected = isISODate(value) ? startOfLocalDay(value) : null
   const [open, setOpen] = useState(false)
   const [month, setMonth] = useState(() => startOfMonth(selected ?? new Date()))
+
+  const lastDay = max && isISODate(max) ? startOfLocalDay(max) : null
 
   const days = eachDayOfInterval({
     start: startOfWeek(startOfMonth(month)),
@@ -92,7 +97,8 @@ export function DatePicker({
             type="button"
             onClick={() => setMonth((m) => addMonths(m, 1))}
             aria-label="Próximo mês"
-            className="grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            disabled={lastDay !== null && month >= startOfMonth(lastDay)}
+            className="disabled:pointer-events-none disabled:opacity-30 grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <ChevronRight className="size-5" aria-hidden />
           </button>
@@ -112,11 +118,12 @@ export function DatePicker({
                 key={day.toISOString()}
                 type="button"
                 onClick={() => pick(day)}
+                disabled={lastDay !== null && day > lastDay}
                 aria-label={format(day, "d 'de' MMMM 'de' yyyy", { locale: ptBR })}
                 aria-pressed={isSelected}
                 aria-current={isToday(day) ? 'date' : undefined}
                 className={cn(
-                  'grid size-10 place-items-center rounded-xl text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'disabled:pointer-events-none disabled:opacity-30 grid size-10 place-items-center rounded-xl text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                   outside ? 'text-muted-foreground/50' : 'text-foreground',
                   isSelected
                     ? 'bg-ceu font-bold text-primary-foreground'
