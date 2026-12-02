@@ -38,11 +38,24 @@ const dogBreeds = [
 ]
 
 const catBreeds = [
-  "SRD (Sem Raça Definida)", "Abissínio", "Angorá", "Azul Russo", "Bengal",
-  "British Shorthair", "Burmês", "Cornish Rex", "Devon Rex", "Exótico", "Himalaia",
-  "Maine Coon", "Mau Egípcio", "Munchkin", "Norueguês da Floresta", "Oriental",
-  "Persa", "Ragdoll", "Sagrado da Birmânia", "Savannah", "Scottish Fold", "Siamês",
-  "Siberiano", "Sphynx", "Tonquinês"
+  "SRD (Sem Raça Definida)", "Abyssinian (Abissínio)", "American Bobtail",
+  "American Bobtail Longhair", "American Curl", "American Curl Longhair", "American Shorthair",
+  "American Wirehair", "Aphrodite", "Australian Mist", "Balinese (Balinês)", "Bengal",
+  "Bengal Longhair", "Birman (Sagrado da Birmânia)", "Bombay (Bombaim)",
+  "British Longhair (Pelo Longo Inglês)", "British Shorthair (Pelo Curto Inglês)",
+  "Burmese (Burmês)", "Burmilla", "Burmilla Longhair", "Chartreux", "Chausie", "Cornish Rex",
+  "Cymric", "Devon Rex", "Donskoy", "Egyptian Mau (Mau Egípcio)", "Exotic Shorthair (Exótico)",
+  "Havana", "Highlander", "Highlander Shorthair", "Himalayan (Himalaio)",
+  "Japanese Bobtail (Bobtail Japonês)", "Japanese Bobtail Longhair", "Khao Manee", "Korat",
+  "Kurilian Bobtail", "Kurilian Bobtail Longhair", "LaPerm", "LaPerm Shorthair", "Lykoi",
+  "Maine Coon", "Maine Coon Polydactyl", "Manx", "Minuet", "Minuet Longhair", "Munchkin",
+  "Munchkin Longhair", "Nebelung", "Norwegian Forest (Norueguês da Floresta)", "Ocicat",
+  "Oriental Longhair", "Oriental Shorthair", "Persian (Persa)", "Peterbald", "Pixiebob",
+  "Pixiebob Longhair", "Ragdoll", "Russian Blue (Azul Russo)", "Savannah",
+  "Scottish Fold (Fold Escocês)", "Scottish Fold Longhair", "Scottish Straight",
+  "Scottish Straight Longhair", "Selkirk Rex", "Selkirk Rex Longhair", "Siamese (Siamês)",
+  "Siberian (Siberiano)", "Singapura", "Snowshoe", "Somali", "Sphynx", "Thai",
+  "Tonkinese (Tonquinês)", "Toyger", "Turkish Angora (Angorá Turco)", "Turkish Van (Van Turco)"
 ]
 
 const serviceGroups = [
@@ -386,9 +399,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
                               />
                             }
                           >
-                            {field.value
-                              ? racaOptions.find((raca) => raca === field.value)
-                              : "Selecione a raça..."}
+                            {field.value || "Selecione a raça..."}
                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </PopoverTrigger>
                           <PopoverContent className="w-(--anchor-width) p-0" align="start">
