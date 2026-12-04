@@ -3,6 +3,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdmin } from '@/lib/auth/session'
 import { isISODate } from '@/lib/dates'
+import { filtrarPorTosa, isTipoTosa, temTipoTosa, TIPOS_TOSA } from '@/lib/tosa'
 
 export type DashboardStats = {
   total: number
@@ -12,12 +13,13 @@ export type DashboardStats = {
   felina: number
   porFuncionario: { nome: string; finalizados: number }[]
   volumeDiario: { dia: string; total: number }[]
+  porTosa: { tipo: string; total: number }[]
 }
 
-const EMPTY_STATS: DashboardStats = { total: 0, finalizados: 0, abertos: 0, canina: 0, felina: 0, porFuncionario: [], volumeDiario: [] }
+const EMPTY_STATS: DashboardStats = { total: 0, finalizados: 0, abertos: 0, canina: 0, felina: 0, porFuncionario: [], volumeDiario: [], porTosa: [] }
 const MAX_RANGE_DAYS = 366
 
-export async function getDashboardStats(startDate: string, endDate: string, funcionarioId?: string): Promise<DashboardStats> {
+export async function getDashboardStats(startDate: string, endDate: string, funcionarioId?: string, tosas: string[] = []): Promise<DashboardStats> {
   await requireAdmin()
 
   if (!isISODate(startDate) || !isISODate(endDate) || startDate > endDate) {
@@ -28,13 +30,16 @@ export async function getDashboardStats(startDate: string, endDate: string, func
 
   let query = supabase
     .from('checklists')
-    .select('status, especie, realizado_por_id, created_at')
+    .select('status, especie, realizado_por_id, created_at, tosa')
     .gte('created_at', `${startDate}T00:00:00.000Z`)
     .lte('created_at', `${endDate}T23:59:59.999Z`)
 
   if (funcionarioId) {
     query = query.eq('realizado_por_id', funcionarioId)
   }
+
+  const tosasSelecionadas = tosas.filter(isTipoTosa)
+  query = filtrarPorTosa(query, tosasSelecionadas)
 
   const [{ data: checklists, error }, { data: funcionarios }] = await Promise.all([
     query,
@@ -55,6 +60,8 @@ export async function getDashboardStats(startDate: string, endDate: string, func
   })
 
   const volumeMap: Record<string, number> = {}
+  // Um banho pode ter mais de um tipo de tosa e conta em cada um
+  const tosaTotais = { higienica: 0, maquina: 0, tesoura: 0, sem: 0 }
 
   for (const c of checklists) {
     if (c.status === 'Excluido') continue
@@ -68,6 +75,10 @@ export async function getDashboardStats(startDate: string, endDate: string, func
       stats.abertos++
     }
 
+    for (const { value } of TIPOS_TOSA) {
+      if (temTipoTosa(c.tosa, value)) tosaTotais[value]++
+    }
+
     if (c.especie === 'Canina') stats.canina++
     if (c.especie === 'Felina') stats.felina++
 
@@ -76,6 +87,8 @@ export async function getDashboardStats(startDate: string, endDate: string, func
   }
 
   stats.total = stats.finalizados + stats.abertos
+  // Com filtro de tosa, o gráfico mostra só os tipos marcados
+  stats.porTosa = TIPOS_TOSA.filter(({ value }) => !tosasSelecionadas.length || tosasSelecionadas.includes(value)).map(({ value, label }) => ({ tipo: label, total: tosaTotais[value] }))
   stats.porFuncionario = Object.values(funcMap).sort((a, b) => b.finalizados - a.finalizados)
 
   // Gera todas as datas do período para incluir os dias com 0

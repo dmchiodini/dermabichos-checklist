@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { addDays, format } from 'date-fns'
 import { getDashboardStats, DashboardStats } from '@/app/actions/dashboard'
 import { startOfLocalDay, todayLocalISODate } from '@/lib/dates'
+import { rotuloTosas, TIPOS_TOSA } from '@/lib/tosa'
 
 // Cores da identidade (mesmos valores de globals.css)
 const BRAND = {
@@ -34,6 +35,8 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
     { value: 'todos', label: 'Toda a equipe' },
     ...funcionarios.filter((f) => f.role === 'operacional').map((f) => ({ value: f.id, label: f.nome })),
   ]
+  // Vazio significa todas as tosas
+  const [tosas, setTosas] = useState<string[]>([])
   // Sempre abre no dia atual
   const today = todayLocalISODate()
   const [period, setPeriod] = useState({ start: today, end: today })
@@ -60,7 +63,8 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
         const statsData = await getDashboardStats(
           period.start,
           period.end,
-          funcionarioId === 'todos' ? undefined : funcionarioId
+          funcionarioId === 'todos' ? undefined : funcionarioId,
+          tosas
         )
         if (!outdated) setStats(statsData)
       } catch (error) {
@@ -72,7 +76,7 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
 
     loadData()
     return () => { outdated = true }
-  }, [period, funcionarioId])
+  }, [period, funcionarioId, tosas])
 
   if (!stats && loading) {
     return <div className="py-20 flex justify-center"><div className="size-12 animate-spin rounded-full border-4 border-ceu border-t-transparent" /></div>
@@ -82,6 +86,7 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
   const listaHref = (status: string) => {
     const params = new URLSearchParams({ tab: 'checklists', startDate: period.start, endDate: period.end, status })
     if (funcionarioId !== 'todos') params.set('funcionario', funcionarioId)
+    if (tosas.length) params.set('tosa', tosas.join(','))
     return `/admin/dashboard?${params.toString()}`
   }
 
@@ -97,7 +102,7 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
           <h2 className="text-xl font-bold text-foreground">Visão Geral</h2>
           <p className="text-sm text-muted-foreground">Estatísticas e métricas do sistema</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-start lg:w-2/3 lg:max-w-3xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 items-start lg:w-3/4 lg:max-w-4xl">
           <div className="space-y-1.5">
             <Label htmlFor="visao-funcionario" className="text-sm font-semibold text-muted-foreground">Funcionário</Label>
             <Select items={opcoesFuncionario} value={funcionarioId} onValueChange={(val) => setFuncionarioId(val || 'todos')}>
@@ -108,6 +113,30 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
                 {opcoesFuncionario.map((o) => (
                   <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="visao-tosa" className="text-sm font-semibold text-muted-foreground">Tipo de tosa</Label>
+            <Select multiple value={tosas} onValueChange={(val) => setTosas(val ?? [])}>
+              <SelectTrigger id="visao-tosa" className="h-11 sm:h-12 data-[size=default]:h-11 sm:data-[size=default]:h-12 w-full bg-muted/20 text-sm">
+                <SelectValue>
+                  {(selecionadas: string[]) => rotuloTosas(selecionadas ?? []) || 'Todas as tosas'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {TIPOS_TOSA.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+                {tosas.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTosas([])}
+                    className="w-full border-t border-border py-3 text-sm font-semibold text-ceu-deep hover:bg-accent"
+                  >
+                    Limpar seleção
+                  </button>
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -189,6 +218,24 @@ export default function DashboardOverview({ funcionarios }: { funcionarios: Func
                 contentStyle={tooltipStyle}
               />
               <Bar dataKey="total" name="Banhos" fill={BRAND.ceuDeep} radius={[6, 6, 0, 0]} maxBarSize={40} />
+            </BarChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-none shadow-sm bg-white">
+        <CardHeader>
+          <CardTitle>Tipos de Tosa</CardTitle>
+          <CardDescription>Banhos por tipo de tosa no período, incluindo os banhos sem tosa. Um banho pode ter mais de um tipo.</CardDescription>
+        </CardHeader>
+        <CardContent className="h-[260px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={stats?.porTosa} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={BRAND.border} />
+              <XAxis dataKey="tipo" axisLine={false} tickLine={false} tick={{fill: BRAND.tinta, fontWeight: 600}} dy={10} />
+              <YAxis axisLine={false} tickLine={false} tick={{fill: BRAND.muted, fontSize: 12}} allowDecimals={false} />
+              <Tooltip cursor={{ fill: 'rgb(121 183 222 / 0.12)' }} contentStyle={tooltipStyle} />
+              <Bar dataKey="total" name="Banhos" fill={BRAND.ceu} radius={[6, 6, 0, 0]} maxBarSize={72} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

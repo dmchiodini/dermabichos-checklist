@@ -9,6 +9,7 @@ import { requireAdminPage } from '@/lib/auth/session'
 import { isChecklistStatus, STATUS_EXCLUIDO } from '@/lib/auth/permissions'
 import { endOfLocalDay, isISODate, startOfLocalDay, todayLocalISODate } from '@/lib/dates'
 import { buildPetTutorSearchFilter } from '@/lib/validation'
+import { filtrarPorTosa, isTipoTosa } from '@/lib/tosa'
 import DashboardClient from './DashboardClient'
 
 export const dynamic = 'force-dynamic' // Ensure it always fetches fresh data
@@ -21,6 +22,7 @@ export default async function DashboardPage(props: {
     status?: string
     search?: string
     funcionario?: string
+    tosa?: string
     tab?: string
   }>
 }) {
@@ -58,6 +60,9 @@ export default async function DashboardPage(props: {
   if (searchParams.funcionario) {
     query = query.eq('realizado_por_id', searchParams.funcionario)
   }
+
+  // Na URL os tipos vêm separados por vírgula
+  query = filtrarPorTosa(query, (searchParams.tosa?.split(',') ?? []).filter(isTipoTosa))
 
   const orFilter = searchFilter ? buildPetTutorSearchFilter(searchFilter) : null
   if (orFilter) {

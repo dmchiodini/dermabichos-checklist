@@ -15,6 +15,7 @@ import { CiMedicalCross } from 'react-icons/ci'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { todayLocalISODate } from '@/lib/dates'
 import type { ChecklistRow, FuncionarioAdmin, TipoHidratacaoRow } from '@/types/database.types'
+import { isTipoTosa, rotuloTosas } from '@/lib/tosa'
 import DashboardOverview from './DashboardOverview'
 
 const panel = 'rounded-2xl border border-border bg-white'
@@ -78,6 +79,7 @@ export default function DashboardClient({
   const initialSearch = searchParams.get('search') || ''
   // Vem do atalho da Visão Geral
   const funcionarioFiltrado = searchParams.get('funcionario') || ''
+  const tosasFiltradas = (searchParams.get('tosa')?.split(',') ?? []).filter(isTipoTosa)
 
   const [filterStartDate, setFilterStartDate] = useState(initialStartDate)
   const [filterEndDate, setFilterEndDate] = useState(initialEndDate)
@@ -107,6 +109,7 @@ export default function DashboardClient({
     if (filterStatus && filterStatus !== 'todos') params.set('status', filterStatus)
     if (filterSearch && filterSearch.trim()) params.set('search', filterSearch.trim())
     if (funcionarioFiltrado) params.set('funcionario', funcionarioFiltrado)
+    if (tosasFiltradas.length) params.set('tosa', tosasFiltradas.join(','))
     router.push(`/admin/dashboard?${params.toString()}`)
   }
 
@@ -122,6 +125,7 @@ export default function DashboardClient({
 
   const hasActiveFilters = Boolean(
     funcionarioFiltrado ||
+    tosasFiltradas.length ||
     (filterStatus && filterStatus !== 'todos') ||
     (filterSearch && filterSearch.trim() !== '') ||
     (filterStartDate && filterStartDate !== defaultDate) ||
@@ -262,6 +266,9 @@ export default function DashboardClient({
               )}
               {funcionarioFiltrado && (
                 <span className="ml-2 font-medium">• Funcionário: <strong className="text-foreground">{initialFuncionarios.find((f) => f.id === funcionarioFiltrado)?.nome}</strong></span>
+              )}
+              {tosasFiltradas.length > 0 && (
+                <span className="ml-2 font-medium">• Tosa: <strong className="text-foreground">{rotuloTosas(tosasFiltradas)}</strong></span>
               )}
               <span className="ml-2 font-medium">• Quantidade: <strong className="text-foreground">{initialChecklists.length}</strong></span>
             </div>
