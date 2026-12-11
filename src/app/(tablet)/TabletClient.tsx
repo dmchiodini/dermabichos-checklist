@@ -11,6 +11,7 @@ import { SignaturePad } from '@/components/signature-pad'
 import { submitChecklist, getLookupData, getChecklistForEdit, updateChecklistStatus, softDeleteChecklist } from '@/app/actions/checklist'
 import { cn } from '@/lib/utils'
 import { comprimirFoto } from '@/lib/comprimir-foto'
+import * as Sentry from '@sentry/nextjs'
 import { toast } from 'react-toastify'
 import type { FuncionarioPublico } from '@/types/database.types'
 import { useSearchParams, useRouter } from 'next/navigation'
@@ -269,6 +270,11 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
       }
     } catch (error) {
       console.error(error)
+      // Só o tamanho das fotos, nunca o conteúdo da ficha
+      Sentry.captureException(error, {
+        tags: { tela: 'checklist', acao: 'salvar' },
+        extra: { fotos: fotos.map((f) => ({ tipo: f.type, kb: Math.round(f.size / 1024) })) },
+      })
       setIsSubmitting(false)
       const detalhe = error instanceof Error && error.message ? ` (${error.message})` : ''
       toast.error(`Não foi possível salvar o checklist. Verifique a conexão e tente novamente.${detalhe}`)

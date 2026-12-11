@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import * as Sentry from '@sentry/nextjs'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { AuthError, requireAdmin } from '@/lib/auth/session'
 import { hashPassword } from '@/lib/auth/password'
@@ -24,6 +25,7 @@ function toErrorResult(error: unknown, fallback: string): ActionResult {
     return { success: false, message: error.message }
   }
   console.error(fallback, error)
+  Sentry.captureException(error, { tags: { acao: fallback } })
   return { success: false, message: fallback }
 }
 
