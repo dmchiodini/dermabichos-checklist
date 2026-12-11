@@ -27,16 +27,29 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 
 const dogBreeds = [
-  "SRD (Sem Raça Definida)", "Afghan Hound", "Akita", "American Bully", "Basset Hound",
-  "Beagle", "Bernese Mountain Dog", "Bichon Frisé", "Bichon Havanês", "Biewer Terrier", "Boiadeiro Australiano (Heeler)",
-  "Border Collie", "Boston Terrier", "Boxer", "Buldogue Francês", "Buldogue Inglês",
-  "Bull Terrier", "Cane Corso", "Cavalier King Charles Spaniel", "Chihuahua", "Chow Chow",
-  "Cocker Spaniel", "Collie", "Corgi", "Dachshund (Salsicha)", "Dálmata", "Doberman",
-  "Dogo Argentino", "Fila Brasileiro", "Fox Paulistinha", "Golden Retriever", "Husky Siberiano",
-  "Jack Russell Terrier", "Labrador Retriever", "Lhasa Apso", "Maltês", "Papillon",
-  "Pastor Alemão", "Pastor Belga", "Pastor Branco Suíço", "Pequinês", "Pinscher", "Pit Bull",
-  "Pomsky", "Poodle", "Pug", "Rottweiler", "São Bernardo", "Schnauzer", "Shar-Pei", "Shih Tzu",
-  "Spitz Alemão (Lulu da Pomerânia)", "West Terrier", "Yorkshire Terrier"
+  "SRD (Sem Raça Definida)", "Affenpinscher", "Afghan Hound", "Airedale Terrier", "Akita",
+  "Alaskan Malamute", "American Akita", "American Bully", "American Staffordshire Terrier",
+  "Australian Silky Terrier", "Azawakh", "Basenji", "Basset Artesien Normand", "Basset Hound",
+  "Beagle", "Bearded Collie", "Bedlington Terrier", "Bergamasco", "Bernese Mountain Dog",
+  "Bichon Frisé", "Bichon Havanês", "Biewer Terrier", "Bloodhound",
+  "Boiadeiro Australiano (Heeler)", "Border Collie", "Border Terrier", "Boston Terrier", "Boxer",
+  "Briard", "Brittany Spaniel", "Buldogue Francês", "Buldogue Inglês", "Bull Terrier",
+  "Bullmastiff", "Cairn Terrier", "Cane Corso", "Cão de Água Português", "Cão de Crista Chinês",
+  "Cão de Montanha dos Pirenéus", "Cavalier King Charles Spaniel", "Chihuahua", "Chow Chow",
+  "Cocker Spaniel", "Cocker Spaniel Americano", "Cocker Spaniel Inglês", "Collie", "Corgi",
+  "Dachshund (Salsicha)", "Dálmata", "Dandie Dinmont Terrier", "Doberman", "Dogo Argentino",
+  "Dogue Alemão", "Dogue de Bordeaux", "Fila Brasileiro", "Flat-Coated Retriever",
+  "Fox Paulistinha", "Fox Terrier", "Galgo Espanhol", "Galgo Italiano", "Golden Retriever",
+  "Greyhound", "Griffon de Bruxelas", "Husky Siberiano", "Irish Setter", "Jack Russell Terrier",
+  "Keeshond", "Komondor", "Kuvasz", "Labrador Retriever", "Lakeland Terrier", "Leonberger",
+  "Lhasa Apso", "Maltês", "Manchester Terrier", "Mastiff", "Mastim Napolitano", "Norfolk Terrier",
+  "Norwich Terrier", "Old English Sheepdog (Bobtail)", "Papillon", "Pastor Alemão",
+  "Pastor Australiano", "Pastor Belga", "Pastor Branco Suíço", "Pastor de Shetland", "Pequinês",
+  "Pinscher", "Pit Bull", "Pointer Inglês", "Pomsky", "Poodle", "Pug", "Rhodesian Ridgeback",
+  "Rottweiler", "Saluki", "Samoieda", "São Bernardo", "Schipperke", "Schnauzer",
+  "Scottish Terrier", "Shar-Pei", "Shiba Inu", "Shih Tzu", "Spitz Alemão (Lulu da Pomerânia)",
+  "Staffordshire Bull Terrier", "Terra Nova", "Tosa Inu", "Weimaraner", "West Terrier", "Whippet",
+  "Yorkshire Terrier"
 ]
 
 const catBreeds = [
