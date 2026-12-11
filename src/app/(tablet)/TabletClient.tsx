@@ -10,6 +10,7 @@ import { checklistSchema, ChecklistFormValues } from '@/schemas/checklist.schema
 import { SignaturePad } from '@/components/signature-pad'
 import { submitChecklist, getLookupData, getChecklistForEdit, updateChecklistStatus, softDeleteChecklist } from '@/app/actions/checklist'
 import { cn } from '@/lib/utils'
+import { comprimirFoto } from '@/lib/comprimir-foto'
 import { toast } from 'react-toastify'
 import type { FuncionarioPublico } from '@/types/database.types'
 import { useSearchParams, useRouter } from 'next/navigation'
@@ -125,6 +126,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
   const editId = searchParams.get('edit')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [fotos, setFotos] = useState<File[]>([])
+  const [isProcessingFotos, setIsProcessingFotos] = useState(false)
   const [existingFotos, setExistingFotos] = useState<string[]>([])
   const [isFinalizado, setIsFinalizado] = useState(false)
   const [checklistStatus, setChecklistStatus] = useState<string>('Aguardando')
@@ -268,7 +270,8 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
     } catch (error) {
       console.error(error)
       setIsSubmitting(false)
-      toast.error('Ocorreu um erro inesperado.')
+      const detalhe = error instanceof Error && error.message ? ` (${error.message})` : ''
+      toast.error(`Não foi possível salvar o checklist. Verifique a conexão e tente novamente.${detalhe}`)
     }
   }
 
@@ -276,15 +279,18 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
     setFotos(prev => prev.filter((_, index) => index !== indexToRemove))
   }
 
-  const handleFotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const newFiles = Array.from(e.target.files)
-      setFotos(prev => {
-        const combined = [...prev, ...newFiles]
-        return combined.slice(0, 2)
-      })
-    }
+  const handleFotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newFiles = Array.from(e.target.files ?? [])
     e.target.value = ''
+    if (newFiles.length === 0) return
+
+    setIsProcessingFotos(true)
+    try {
+      const comprimidas = await Promise.all(newFiles.map(comprimirFoto))
+      setFotos(prev => [...prev, ...comprimidas].slice(0, 2))
+    } finally {
+      setIsProcessingFotos(false)
+    }
   }
 
   const funcionarioSelect = (name: 'realizado_por_id' | 'vistoriado_por_id', label: string, placeholder: string) => (
@@ -603,7 +609,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
                         className="flex size-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ceu/70 bg-accent/50 text-ceu-deep transition-colors hover:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
                       >
                         <Camera className="size-7" aria-hidden />
-                        <span className="text-sm font-semibold">Adicionar foto</span>
+                        <span className="text-sm font-semibold">{isProcessingFotos ? 'Preparando...' : 'Adicionar foto'}</span>
                         <input id="fotos" type="file" accept="image/*" capture="environment" multiple className="sr-only" onChange={handleFotoChange} />
                       </label>
                     )}
@@ -690,7 +696,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
                   <>
                     <Button
                       type="submit"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isProcessingFotos}
                       onClick={() => setActionType('finalize')}
                       className="h-16 flex-1 rounded-2xl text-xl font-bold bg-green-600 hover:bg-green-700 text-white shadow-md transition-colors"
                     >
@@ -699,7 +705,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
                     <Button
                       type="submit"
                       variant="outline"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isProcessingFotos}
                       onClick={() => setActionType('save')}
                       className="h-16 sm:w-auto px-6 rounded-2xl text-base font-semibold border-border bg-white text-muted-foreground hover:bg-muted"
                     >
@@ -708,7 +714,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isProcessingFotos}
                       onClick={() => {
                         setIsDeleteModalOpen(true)
                         setMotivoExclusao('')
@@ -723,7 +729,7 @@ export default function TabletClient({ isRecepcao = true }: { isRecepcao?: boole
                 ) : (
                   <Button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isProcessingFotos}
                     className="h-16 w-full rounded-2xl text-xl font-bold shadow-[0_6px_0_-1px_var(--ceu-deep)] hover:bg-ceu/90 active:not-aria-[haspopup]:translate-y-0.5 active:shadow-[0_3px_0_-1px_var(--ceu-deep)]"
                   >
                     {isSubmitting ? 'Salvando...' : (editId ? 'Salvar Alterações' : 'Iniciar Checklist')}
